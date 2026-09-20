@@ -1,0 +1,108 @@
+version: 2
+project_name: whatweb
+
+builds:
+  - id: whatweb
+    main: ./cmd/whatweb
+    binary: whatweb
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    goamd64: [v1]
+    goarm64: [v8.0]
+    flags:
+      - -trimpath
+      - -mod=readonly
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: '{{ .CommitTimestamp }}'
+  - id: whatweb-tools
+    main: ./cmd/whatweb-tools
+    binary: whatweb-tools
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    goamd64: [v1]
+    goarm64: [v8.0]
+    flags: [-trimpath, -mod=readonly]
+    ldflags: [-s -w]
+    mod_timestamp: '{{ .CommitTimestamp }}'
+
+archives:
+  - ids: [whatweb, whatweb-tools]
+    formats: [tar.gz]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - INSTALL.md
+      - whatweb.1
+      - whatweb.xsl
+      - docs/*.md
+      - examples/*.json
+
+nfpms:
+  - id: linux
+    ids: [whatweb, whatweb-tools]
+    package_name: whatweb
+    vendor: WhatWeb
+    homepage: https://github.com/leebaird/WhatWeb
+    maintainer: WhatWeb maintainers
+    description: Web technology identification with bundled detectors and controlled active probes.
+    license: GPL-2.0-or-later
+    formats: [deb, rpm, archlinux]
+    bindir: /usr/bin
+    section: net
+    priority: optional
+    # Explicit zero preserves the prerelease suffix in nFPM's Arch metadata.
+    epoch: "0"
+    archlinux:
+      packager: WhatWeb maintainers
+    mtime: '{{ .CommitDate }}'
+    contents:
+      - src: NOTICE
+        dst: /usr/share/doc/whatweb/NOTICE
+        file_info:
+          mode: 0644
+      - src: docs/*.md
+        dst: /usr/share/doc/whatweb/docs/
+        file_info:
+          mode: 0644
+      - src: examples/*.json
+        dst: /usr/share/doc/whatweb/examples/
+        file_info:
+          mode: 0644
+      - src: LICENSE
+        dst: /usr/share/licenses/whatweb/LICENSE
+        file_info:
+          mode: 0644
+      - src: README.md
+        dst: /usr/share/doc/whatweb/README.md
+        file_info:
+          mode: 0644
+      - src: INSTALL.md
+        dst: /usr/share/doc/whatweb/INSTALL.md
+        file_info:
+          mode: 0644
+      - src: whatweb.1
+        dst: /usr/share/man/man1/whatweb.1
+        file_info:
+          mode: 0644
+      - src: whatweb.xsl
+        dst: /usr/share/doc/whatweb/whatweb.xsl
+        file_info:
+          mode: 0644
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+snapshot:
+  version_template: '{{ .Version }}'
+changelog:
+  use: git
+  sort: asc
+release:
+  draft: true
+  prerelease: auto

@@ -1,0 +1,11 @@
+{
+  "name": "Example-Product",
+  "authors": ["Local administrator"],
+  "version": "1.0",
+  "description": "Example of a declarative custom detector.",
+  "matches": [
+    {"text": "Powered by Example Product", "certainty": 100},
+    {"search": "headers[server]", "version": {"regexp": "^ExampleProduct/([0-9.]+)", "options": 0}},
+    {"url": "/version.txt", "version": {"regexp": "^Example Product ([0-9.]+)", "options": 0}}
+  ]
+}

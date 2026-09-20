@@ -1,0 +1,19 @@
+WhatWeb Go port
+
+Based on WhatWeb, copyright 2009 to 2025 Andrew Horton and Brendan Coles.
+Developed by Andrew Horton (urbanadventurer) and Brendan Coles (bcoles).
+Updates and improvements by Lee Baird / Discover.
+
+This program is free software: you can redistribute it and/or modify it under
+GNU GPL version 2, or (at your option) any later version. It is provided without
+warranty; see LICENSE for the full terms.
+
+Bundled detector definitions and their Go translations derive from repository
+commit 576e16f7. Original detector authors and source SHA-256 digests are retained
+in internal/catalog/data/plugins.json. See docs/CREDITS.md for project credits.
+The embedded historical country data and country names retain the original
+WhatWeb data sources (Software77 IP2Country); they are not fresh DB-IP data.
+
+Explicit data-update commands retrieve Tranco and DB-IP data under their own
+terms, saved with attribution in source.json. Such downloads are not silently
+added to source or release packages. See docs/tools.md for source links.

@@ -1,0 +1,179 @@
+name: Go checks and packages
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.1"
+          check-latest: false
+          cache: false
+      - name: Verify module checksums
+        run: go mod download && go mod verify
+      - name: Check formatting
+        run: test -z "$(gofmt -l cmd internal)"
+      - name: Test with race detector
+        run: go test -race -shuffle=on -count=1 ./...
+      - name: Vet
+        run: make vet
+      - name: Build
+        run: go build ./...
+      - name: Fuzz parser
+        if: runner.os == 'Linux'
+        run: go test ./internal/migration -run '^$' -fuzz=FuzzLiteralParser -fuzztime=15s -parallel=2
+      - name: Fuzz target normalization
+        if: runner.os == 'Linux'
+        run: go test ./internal/target -run '^$' -fuzz=FuzzParseURL -fuzztime=15s -parallel=2
+      - name: Fuzz detector compiler
+        if: runner.os == 'Linux'
+        run: go test ./internal/migration -run '^$' -fuzz=FuzzCompileHook -fuzztime=15s -parallel=2
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.1"
+          check-latest: false
+          cache: false
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.13.2
+          skip-cache: true
+          args: --timeout=5m
+      - name: Lint standard-library PKCS#8 adapter
+        working-directory: internal/compat/pkcs8
+        run: golangci-lint run ./...
+
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Build packages with GoReleaser
+        uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
+        env:
+          GORELEASER_CURRENT_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.6.4-dev' }}
+        with:
+          version: v2.18.2
+          args: release --clean --skip=publish ${{ !startsWith(github.ref, 'refs/tags/') && '--snapshot' || '' }}
+      - name: Build isolated release uploader
+        run: go build -trimpath -o bin/release-upload ./cmd/release-upload
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+            dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-uploader
+          path: bin/release-upload
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-installers:
+    name: macOS installer (${{ matrix.arch }})
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            target: darwin_amd64_v1
+          - arch: arm64
+            target: darwin_arm64_v8.0
+    env:
+      GORELEASER_CURRENT_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.6.4-dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Build installer binaries with GoReleaser
+        uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
+        env:
+          GOOS: darwin
+          GOARCH: ${{ matrix.arch }}
+        with:
+          version: v2.18.2
+          args: build --clean --single-target ${{ !startsWith(github.ref, 'refs/tags/') && '--snapshot' || '' }}
+      - name: Package unsigned native installer
+        env:
+          PACKAGE_ARCH: ${{ matrix.arch }}
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          version="${GORELEASER_CURRENT_TAG#v}"
+          package="dist/whatweb_${version}_darwin_${PACKAGE_ARCH}.pkg"
+          go run ./cmd/package-macos \
+            -binary "dist/whatweb_${BUILD_TARGET}/whatweb" \
+            -tools "dist/whatweb-tools_${BUILD_TARGET}/whatweb-tools" \
+            -version "$version" -arch "$PACKAGE_ARCH" -output "$package"
+          pkgutil --expand "$package" dist/inspect
+          test -f dist/inspect/Distribution
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: dist/*.pkg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
