@@ -68,14 +68,14 @@ def match_ghdb(ghdb, body, _meta, _status, base_uri)
   # does it contain intitle?
   if s =~ /intitle:/i
     # extract either the next word or the following words enclosed in "s, it can't possibly be both
-    intitle = (s.scan(/intitle:"([^"]*)"/i) + s.scan(/intitle:([^"]\w+)/i)).to_s
+    intitle = (s.scan(/intitle:"([^"]*)"/i) + s.scan(/intitle:([^"]\w+)/i)).flatten.first.to_s
     matches << ((body =~ /<title>[^<]*#{Regexp.escape(intitle)}[^<]*<\/title>/i).nil? ? false : true)
     # strip out the intitle: part
     s = s.gsub(/intitle:"([^"]*)"/i, '').gsub(/intitle:([^"]\w+)/i, '')
   end
 
   if s =~ /filetype:/i
-    filetype = (s.scan(/filetype:"([^"]*)"/i) + s.scan(/filetype:([^"]\w+)/i)).to_s
+    filetype = (s.scan(/filetype:"([^"]*)"/i) + s.scan(/filetype:([^"]\w+)/i)).flatten.first.to_s
     # lame method: check if the URL ends in the filetype
     unless base_uri.nil?
       unless base_uri.path.split('?')[0].nil?
@@ -219,7 +219,6 @@ class Target
       # This is usually caused by HTTP status codes: 101, 102, 204, 205, 305
       @body = ''
     else
-      @md5sum = Digest::MD5.hexdigest(@body)
       @tag_pattern = make_tag_pattern(@body)
       if @raw_headers
         @raw_response = @raw_headers + @body
@@ -233,7 +232,9 @@ class Target
 
   def open_file
     # target is a file
-    @body = File.open(@target).read
+    @body = File.binread(@target)
+    # Hash the raw body, without saved HTTP headers, before the UTF-8 conversion.
+    @md5sum = Digest::MD5.hexdigest(@body[%r{^HTTP/1\.\d \d{3} .+?\r\n\r\n(.+)}m, 1] || @body)
 
     @body = @body.encode('UTF-16', 'UTF-8', invalid: :replace, replace: '').encode('UTF-8')
 
@@ -391,7 +392,9 @@ class Target
       @headers = {}
 
       @body = res.body
-      
+      # Hash the raw body before the UTF-8 conversion.
+      @md5sum = Digest::MD5.hexdigest(@body) if @body
+
       @body = Helper::convert_to_utf8(@body)
       @raw_headers = Helper::convert_to_utf8(@raw_headers)
 

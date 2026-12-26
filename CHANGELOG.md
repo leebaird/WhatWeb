@@ -27,6 +27,10 @@ Incorporated working open PRs from urbanadventurer/WhatWeb:
 * Honour -Name exclusions for plugins loaded from a file path
 * Leave the target IP unset for hostnames scanned through a proxy
 * Detect Proxmox VE and PBS versions regardless of JSON field order
+* Compute MD5 sums from the raw response body (#370)
+* Make GHDB intitle and filetype matches fire
+* Ignore Partitioned and Priority cookie attributes
+* Stop word_wrap emitting a blank first line for a long first word
 
 ## NEW PLUGINS
 * Ubiquiti UniFi (#422, @johndekroon)

@@ -6,6 +6,8 @@
 ##
 require 'minitest/autorun'
 require 'tmpdir'
+require 'tempfile'
+require 'socket'
 require './lib/whatweb'
 require './lib/messages'
 require './lib/simple_cookie_jar'
@@ -190,6 +192,37 @@ class WhatWebTest < Minitest::Test
     targets = targets_for('[::1]')
     assert(targets.any? { |u| u.start_with?('http://[::1]') })
     assert(targets.any? { |u| u.start_with?('https://[::1]') })
+  end
+
+  def test_md5sum_of_binary_response
+    body = "\x00\x00\x01\x00\xff\xfe".b
+    server = TCPServer.new('127.0.0.1', 0)
+    Thread.new do
+      client = server.accept
+      client.readpartial(4096)
+      client.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n")
+      client.write(body)
+      client.close
+    end
+
+    target = Target.new("http://127.0.0.1:#{server.addr[1]}/favicon.ico")
+    target.open
+    assert_equal(Digest::MD5.hexdigest(body), target.md5sum)
+  ensure
+    server.close if server
+  end
+
+  def test_md5sum_of_binary_file
+    body = "\x00\x00\x01\x00\xff\xfe".b
+    ['', "HTTP/1.1 200 OK\r\n\r\n"].each do |head|
+      Tempfile.create('whatweb') do |file|
+        File.binwrite(file.path, head + body)
+
+        target = Target.new(file.path)
+        target.open
+        assert_equal(Digest::MD5.hexdigest(body), target.md5sum)
+      end
+    end
   end
 
   def test_scan
