@@ -304,8 +304,16 @@ class Target
 
   def open_url(options)
     begin
-      # Skip DNS for .onion (and when a proxy will resolve the name)
-      if peer_hostname.end_with?('.onion') || $USE_PROXY == true
+      # Skip DNS for .onion (and when a proxy will resolve the name).
+      # A proxy hostname is not the target IP; keep @ip only for literal addresses.
+      if $USE_PROXY == true
+        literal = begin
+          IPAddr.new(peer_hostname)
+        rescue StandardError
+          nil
+        end
+        @ip = literal ? literal.to_s : nil
+      elsif peer_hostname.end_with?('.onion')
         @ip = peer_hostname
       else
         @ip = resolve_ip(peer_hostname)

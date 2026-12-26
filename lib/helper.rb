@@ -111,6 +111,14 @@ module Helper
       return [Regexp.last_match(1), (Regexp.last_match(2) || default_port).to_i]
     end
 
+    # A complete IPv6 literal has no port. Its last hextet can be digits, so
+    # splitting on the final colon would change the address. Use [addr]:port.
+    begin
+      return [s, default_port.to_i] if IPAddr.new(s).ipv6?
+    rescue StandardError
+      nil
+    end
+
     if s.count(':') > 1
       if s =~ /\A(.+):(\d+)\z/
         prefix = Regexp.last_match(1)

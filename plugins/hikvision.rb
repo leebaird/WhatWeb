@@ -31,7 +31,7 @@ matches [
 passive do
     m=[]
     # Header check (case-insensitive key lookup)
-    header_match = @headers['server'].to_s.match?(/\AWebs\z/i)
+    header_match = @headers['server'].to_s =~ /\AWebs\z/i
 
     # Body check – look for the exact JS string
     body_match = @body.to_s.include?('window.location.href = "./doc/page/login.asp?_"')

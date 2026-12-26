@@ -23,6 +23,8 @@ class LoggingMagicTreeXML < Logging
 
     # ASCII controls only; do not percent-encode UTF-8 (upstream #317)
     text.gsub!(/[\x00-\x08\x0B\x0C\x0E-\x1F]/) { |x| "%#{x.unpack('H2').first.upcase}" }
+    # XML 1.0 forbids these noncharacters
+    text.gsub!(/[\uFFFE\uFFFF]/, '')
     text
   end
 

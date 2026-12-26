@@ -21,6 +21,12 @@ Incorporated working open PRs from urbanadventurer/WhatWeb:
 * Time-bound DNS lookups so NXDOMAIN cannot hang a scan (#315)
 * IPv6 literals in targets and HTTPS CONNECT (#94)
 * Join duplicate headers when reading local HTTP captures (#228)
+* Keep scheme-less target parsing and Hikvision detection working on Ruby 2.3
+* Treat a bare IPv6 proxy address as a host, not host and port
+* Drop XML 1.0 noncharacters U+FFFE and U+FFFF from XML and MagicTree logs
+* Honour -Name exclusions for plugins loaded from a file path
+* Leave the target IP unset for hostnames scanned through a proxy
+* Detect Proxmox VE and PBS versions regardless of JSON field order
 
 ## NEW PLUGINS
 * Ubiquiti UniFi (#422, @johndekroon)

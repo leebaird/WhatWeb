@@ -291,7 +291,7 @@ module WhatWeb
           x = bracket_ipv6_target(x)
 
           # Dual-scan HTTP+HTTPS only when there is no path and no explicit port.
-          has_port = x.match?(/\A\[[^\]]+\]:\d+\z/) || x.match?(/\A[^\[\/:]+:\d+\z/)
+          has_port = x =~ /\A\[[^\]]+\]:\d+\z/ || x =~ /\A[^\[\/:]+:\d+\z/
 
           if x !~ %r{/} && !has_port
             original_hostname = x.dup

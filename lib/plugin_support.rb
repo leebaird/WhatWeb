@@ -158,12 +158,14 @@ class PluginSupport
       selected_plugin_names = Plugin.registered_plugins.map { |n, _p| n.downcase }
     end
 
+    # Add file-derived names before name modifiers so -Name still excludes them.
+    plugins_from_files.each { |n| selected_plugin_names << n }
+
     b.map do |c|
       selected_plugin_names << c.name if c.modifier.nil? || c.modifier == '+'
       selected_plugin_names -= [c.name] if c.modifier == '-'
     end
 
-    plugins_from_files.each { |n| selected_plugin_names << n }
     selected_plugin_names.uniq!
 
     # pp selected_plugin_names

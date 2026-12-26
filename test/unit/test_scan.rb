@@ -9,6 +9,8 @@ require 'tmpdir'
 require './lib/whatweb'
 require './lib/messages'
 require './lib/simple_cookie_jar'
+require './lib/logging'
+require './lib/logging/xml'
 
 class WhatWebTest < Minitest::Test
 
@@ -105,6 +107,49 @@ class WhatWebTest < Minitest::Test
     host, port = Helper.parse_host_port('127.0.0.1:3128', 8080)
     assert_equal('127.0.0.1', host)
     assert_equal(3128, port)
+  end
+
+  def test_parse_proxy_bare_ipv6_keeps_default_port
+    host, port = Helper.parse_host_port('2001:db8::10:3128', 8080)
+    assert_equal('2001:db8::10:3128', host)
+    assert_equal(8080, port)
+  end
+
+  def test_parse_proxy_bare_ipv6_numeric_hextet
+    host, port = Helper.parse_host_port('2001:db8::1', 8080)
+    assert_equal('2001:db8::1', host)
+    assert_equal(8080, port)
+  end
+
+  def test_xml_escape_drops_noncharacters
+    path = File.join(Dir.tmpdir, "whatweb-xml-#{Process.pid}.xml")
+    logger = LoggingXML.new(path)
+    escaped = logger.escape("ok\uFFFEtitle\uFFFF")
+    assert_equal('oktitle', escaped)
+    assert_equal('日本語', logger.escape('日本語'))
+  ensure
+    logger.close if logger
+    File.delete(path) if path && File.exist?(path)
+  end
+
+  def test_file_plugin_respects_name_exclusion
+    path = File.join(Dir.tmpdir, "whatweb-title-#{Process.pid}.html")
+    File.write(path, '<html><title>Hello</title></html>')
+    included = `./whatweb --color=never --no-errors -p plugins/title.rb #{path}`
+    excluded = `./whatweb --color=never --no-errors -p plugins/title.rb,-Title #{path}`
+    assert_match(/Title\[Hello\]/, included)
+    refute_match(/Title\[/, excluded)
+  ensure
+    File.delete(path) if path && File.exist?(path)
+  end
+
+  def test_proxmox_version_ignores_json_field_order
+    ve = /"version"\s*:\s*"\K[^"]+(?="[^}]*"release"\s*:\s*"\d)|"release"\s*:\s*"\d[^"]*"[^}]*"version"\s*:\s*"\K[^"]+/
+    pbs = /"version"\s*:\s*"\K[^"]+(?="[^}]*"release"\s*:\s*"[a-z])|"release"\s*:\s*"[a-z][^"]*"[^}]*"version"\s*:\s*"\K[^"]+/
+    assert_equal(['8.4.0'], '{"data":{"version":"8.4.0","release":"1"}}'.scan(ve))
+    assert_equal(['8.4.0'], '{"data":{"release":"1","version":"8.4.0"}}'.scan(ve))
+    assert_equal(['3.2.1'], '{"data":{"release":"bookworm","version":"3.2.1"}}'.scan(pbs))
+    assert_equal(['3.2.1'], '{"data":{"version":"3.2.1","release":"bookworm"}}'.scan(pbs))
   end
 
   def test_ten_parse_errors_do_not_nil_the_target_list
